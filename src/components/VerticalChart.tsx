@@ -17,7 +17,7 @@ import type { Palette } from "@/lib/theme";
 import { usePalette } from "@/lib/usePalette";
 import { dopplerTilt } from "@/lib/doppler";
 import { fmt, fmtCompact, fmtEtaDays, shortName } from "@/lib/format";
-import { neighborEtas, unsteadyLabel, etaText, type NeighborEta } from "@/lib/projections";
+import { neighborEtas, gateEtaDays, unsteadyLabel, etaText, type NeighborEta } from "@/lib/projections";
 
 const W = 390;
 const AXIS_X = 30;
@@ -321,8 +321,8 @@ export default function VerticalChart({
             // so a nearer ship reading a longer eta (it sits further up, past
             // the gate) no longer looks like a contradiction.
             const gGap = Math.max(0, m.threshold - stars);
-            const net = vOwn - (m.drift ?? 0);
-            const gEta = gGap === 0 ? "crossed" : net > 0 ? `in ${fmtEtaDays(gGap / net)}` : null;
+            const gD = gateEtaDays(gGap, vOwn, m.drift);
+            const gEta = gGap === 0 ? "crossed" : gD !== null ? `in ${fmtEtaDays(gD)}` : null;
             return (
               <g key={m.rank}>
                 <line

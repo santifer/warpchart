@@ -18,7 +18,7 @@ import type { Palette } from "@/lib/theme";
 import { usePalette } from "@/lib/usePalette";
 import { dopplerTilt } from "@/lib/doppler";
 import { fmt, fmtCompact, fmtEtaDays, fmtUtcStamp, etaDate, shortName } from "@/lib/format";
-import { neighborEtas, neighborRank, unsteadyLabel, etaText, ceilEta, type NeighborEta } from "@/lib/projections";
+import { neighborEtas, gateEtaDays, neighborRank, unsteadyLabel, etaText, ceilEta, type NeighborEta } from "@/lib/projections";
 import { velocityQuality } from "@/lib/velocity";
 import { sound } from "@/lib/sound";
 import { ghAvatar } from "@/lib/avatar";
@@ -1349,8 +1349,8 @@ export default function GalacticChart({
               // threshold over our v7d minus the threshold's drift. Anchored on
               // the gate so the milestone time reads as a point on the route.
               const gGap = Math.max(0, m.threshold - stars);
-              const net = vOwn - (m.drift ?? 0);
-              const gEta = gGap === 0 ? "crossed" : net > 0 ? ` · in ${fmtEtaDays(gGap / net)}` : "";
+              const gD = gateEtaDays(gGap, vOwn, m.drift);
+              const gEta = gGap === 0 ? "crossed" : gD !== null ? ` · in ${fmtEtaDays(gD)}` : "";
               return (
                 <g key={m.rank}>
                   <line

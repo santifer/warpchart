@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useLive } from "./LiveProvider";
 import type { DashboardBundle } from "@/lib/bundle";
 import { fmt, fmtEtaDays } from "@/lib/format";
+import { gateEtaDays } from "@/lib/projections";
 
 const KEY = "mc_last_visit";
 const MIN_GAP_H = 18;
@@ -43,9 +44,9 @@ export default function DailyBriefing({ bundle }: { bundle: DashboardBundle }) {
   const next = bundle.milestones.find((m) => m.threshold > live.stars) ?? null;
   let eta: string | null = null;
   if (next) {
-    const net = bundle.v7d - (next.drift ?? 0);
     const gap = Math.max(0, next.threshold - live.stars);
-    eta = net > 0 ? fmtEtaDays(gap / net) : null;
+    const d = gateEtaDays(gap, bundle.v7d, next.drift);
+    eta = d !== null ? fmtEtaDays(d) : null;
   }
   const hours = Math.round((Date.now() - prev.ts) / 3600_000);
 

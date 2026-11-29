@@ -27,6 +27,18 @@ export function driftPerDay(points: { t: number; y: number }[]): number | null {
   return Math.round((num / den) * 10) / 10;
 }
 
+// Days until our stars reach a gate whose threshold rises `drift`/day. The one
+// formula every surface uses (Next gates, StatusBar, briefing, both charts, the
+// /r/ verdict). An unmeasured drift (null) gives null, never "the threshold
+// stands still": that made a gate just added read "~11mo" under a nearer one at
+// "~4y 6mo" (29-nov-2026). 0 = already crossed; null = no date to give.
+export function gateEtaDays(gap: number, vOwn: number, drift: number | null): number | null {
+  if (gap <= 0) return 0;
+  if (drift === null) return null;
+  const net = vOwn - drift;
+  return net > 0 ? gap / net : null;
+}
+
 export interface MilestoneEta {
   rank: number;
   threshold: number;
@@ -45,13 +57,14 @@ export function milestoneEta(
   drift: number | null
 ): MilestoneEta {
   const gap = Math.max(0, threshold - stars);
-  const net = vOwn - (drift ?? 0);
-  const etaDays = gap === 0 ? 0 : net > 0 ? Math.round((gap / net) * 10) / 10 : null;
+  const net = drift === null ? null : vOwn - drift;
+  const raw = gateEtaDays(gap, vOwn, drift);
+  const etaDays = raw === null ? null : Math.round(raw * 10) / 10;
 
   // confidence similar to projectCrossing
   let confidence: MilestoneEta["confidence"] = "firm";
   if (etaDays === null) confidence = "noisy";
-  else if (net < 3 || etaDays > 25) confidence = "noisy";
+  else if (net === null || net < 3 || etaDays > 25) confidence = "noisy";
   else if (etaDays > 8) confidence = "soft";
 
   // Calculate range for soft/noisy projections

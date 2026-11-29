@@ -6,6 +6,7 @@ import CodexModal from "./CodexModal";
 import BadgeRow from "./BadgeRow";
 import type { DashboardBundle } from "@/lib/bundle";
 import { fmt, fmtEtaDays, timeAgo } from "@/lib/format";
+import { gateEtaDays } from "@/lib/projections";
 
 function Metric({
   label,
@@ -36,9 +37,9 @@ export default function StatusBar({ bundle }: { bundle: DashboardBundle }) {
   let eta: string | null = null;
   if (next) {
     gap = Math.max(0, next.threshold - live.stars);
-    const net = bundle.v7d - (next.drift ?? 0);
     // gap is always > 0 now: `next` is by definition a gate not yet cleared
-    eta = net > 0 ? fmtEtaDays(gap / net) : "n/a";
+    const d = gateEtaDays(gap, bundle.v7d, next.drift);
+    eta = d !== null ? fmtEtaDays(d) : next.drift === null ? "—" : "n/a";
   }
 
   return (

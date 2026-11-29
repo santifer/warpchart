@@ -292,7 +292,9 @@ try {
       const a = JSON.parse(history[history.length - 2]);
       const b = JSON.parse(history[history.length - 1]);
       const lines = [];
-      for (const m of Object.keys(b.milestones ?? {}).map(Number)) {
+      // a's list: b's starts below the new rank and never holds the gate just crossed
+      const gates = new Set([...Object.keys(a.milestones ?? {}), ...Object.keys(b.milestones ?? {})].map(Number));
+      for (const m of gates) {
         if (a.rank > m && b.rank <= m) lines.push(`entered the worldwide top ${m} (rank #${b.rank})`);
       }
       if (a.neighbors?.length && b.neighbors?.length) {

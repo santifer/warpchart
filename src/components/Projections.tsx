@@ -38,7 +38,8 @@ export default function Projections({
               <div className="flex items-baseline justify-between gap-3 leading-tight">
                 <span className="font-display text-sm tracking-[0.2em] text-ink">TOP {m.rank}</span>
                 <span className="truncate text-sm text-accent">
-                  {fmtEtaRange(e.etaDays, e.etaRange)}
+                  {/* no drift yet, no date: the row says "drift calibrating" below */}
+                  {m.drift === null && e.gap > 0 ? "—" : fmtEtaRange(e.etaDays, e.etaRange)}
                   {/* past a year the date is false precision: a dash keeps the column */}
                   <span className="ml-1.5 inline-block min-w-[3.25rem] text-right text-dim">
                     {date && e.gap > 0 && e.etaDays && e.etaDays <= 365 ? date : "—"}
@@ -77,7 +78,7 @@ export default function Projections({
                 TOP {m.rank}
               </span>
               <span className="numeral text-sm text-accent glow-accent">
-                {fmtEtaRange(e.etaDays, e.etaRange)}
+                {m.drift === null && e.gap > 0 ? "—" : fmtEtaRange(e.etaDays, e.etaRange)}
                 {date && e.gap > 0 && e.etaDays && e.etaDays <= 365 ? <span className="ml-2 text-dim">{date}</span> : null}
               </span>
             </div>

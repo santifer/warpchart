@@ -44,8 +44,10 @@ export function detectEvents(
     const b = history[i];
 
     // milestone gate crossings
-    const ms = b.milestones ?? a.milestones ?? {};
-    for (const mRank of Object.keys(ms).map(Number)) {
+    // the gate just crossed lives in a's list: b's starts BELOW the new rank,
+    // so reading b first never fired a single crossing (0 in history to 3-nov)
+    const gates = new Set([...Object.keys(a.milestones ?? {}), ...Object.keys(b.milestones ?? {})].map(Number));
+    for (const mRank of gates) {
       if (a.rank > mRank && b.rank <= mRank) {
         events.push({ ts: b.ts, kind: "gate", text: `entered the worldwide top ${mRank}` });
       }
