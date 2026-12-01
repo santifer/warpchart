@@ -28,6 +28,12 @@ describe("selectBuilders: people only, in order of arrival", () => {
     for (const l of ["jules-verne", "Claude42", "claude-dupont", "cursor-x", "codex-team", "renovatecasa", "readyagentsdev"]) expect(isPerson(l), l).toBe(true);
     for (const l of ["codecov", "Copilot", "google-labs-jules", "renovate[bot]"]) expect(isPerson(l), l).toBe(false);
   });
+  // 1-dic-2026, Santiago: automated agents' PRs are merged but their accounts
+  // stay off the wall («Código sí, sin muro»). openagents-bot is a "User" for
+  // GitHub, not a [bot], so only the exact list catches it (#8124).
+  it("keeps automated agent accounts off the wall even when GitHub types them as User", () => {
+    for (const l of ["openagents-bot", "OpenAgents-Bot"]) expect(isPerson(l), l).toBe(false);
+  });
   it("honours the opt-out list, case-insensitively", () => {
     expect(selectBuilders(gh, { optout: ["VLIGGIO"] }).map((p) => p.login)).not.toContain("vliggio");
   });

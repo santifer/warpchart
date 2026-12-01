@@ -31,6 +31,9 @@ export const NOT_PEOPLE = new Set([
   // AI pairing tools seen as co-authors on GitHub
   "claude", "copilot", "cursoragent", "codex", "google-labs-jules", "devin-ai-integration",
   "openhands-agent", "chatgpt-codex-connector",
+  // automated agents whose PRs are merged but who stay off the wall (Santiago,
+  // 1-dic-2026: «Código sí, sin muro»; the constructor passes new ones)
+  "openagents-bot",
 ]);
 
 export const isPerson = (login) => !!login && !NOT_PEOPLE.has(login.toLowerCase()) && !login.toLowerCase().endsWith("[bot]");
