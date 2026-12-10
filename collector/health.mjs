@@ -34,7 +34,7 @@
 // Exit code 1 when a critical finding is open, so CI turns red by itself.
 import { writeFileSync } from "node:fs";
 import { candidatePackages } from "./npm-versions.mjs";
-import { ARTIFACTS, declarationFor, COLLECTOR_STALE_H, npmLagExplains, cancelledVerdict, cronLag, etaIncoherences, openPartials, pipelineRunsGate, presenceEval, presenceMap, prflowFreshness, staleArtifacts, npmUsageFreshness, contributorsDrift, contributorCurve, curveEndsOnTotal, buildersWallFreshness, buildersLangMismatch, velocityRankFreshness, velocityRankReconstructed, ladderBandsPresence, ciBandViolations, v7StampLags, v7WindowFreshness, V7_WINDOW_MAX_H } from "./health-rules.mjs";
+import { ARTIFACTS, declarationFor, COLLECTOR_STALE_H, npmLagExplains, cancelledVerdict, cadenceStarts, cronLag, etaIncoherences, openPartials, pipelineRunsGate, presenceEval, presenceMap, prflowFreshness, staleArtifacts, npmUsageFreshness, contributorsDrift, contributorCurve, curveEndsOnTotal, buildersWallFreshness, buildersLangMismatch, velocityRankFreshness, velocityRankReconstructed, ladderBandsPresence, ciBandViolations, v7StampLags, v7WindowFreshness, V7_WINDOW_MAX_H } from "./health-rules.mjs";
 
 const args = process.argv.slice(2);
 const JSON_OUT = args.includes("--json");
@@ -963,11 +963,12 @@ async function checkInventory() {
 async function checkPipeline() {
   const repo = process.env.GITHUB_REPOSITORY ?? "santifer/warpchart";
   await check("pipeline.chronic-step", "PIPELINE", async () => {
-    // 24 runs is about a week at the cron's real cadence (median gap ~5.8 h).
-    // With 8 (two days) this was blind to the failure it exists for: the daily
-    // heavy run was cancelled on 21, 24 and 26-sep, never twice inside the
-    // window, so pipeline.cancelled never fired.
-    const runsPath = `/repos/${repo}/actions/workflows/collect.yml/runs?per_page=24&status=completed`;
+    // The window must span about a week. With 8 runs (two days) this was blind
+    // to the failure it exists for: the daily heavy run was cancelled on 21, 24
+    // and 26-sep, never twice inside the window, so pipeline.cancelled never
+    // fired. 24 runs was a week at GitHub's throttled cadence (~5.8 h); since
+    // 10-dic an external clock fires every 2 h, so a week is 84 runs.
+    const runsPath = `/repos/${repo}/actions/workflows/collect.yml/runs?per_page=84&status=completed`;
     // judge only a list that contains the run that made the latest snapshot
     const { body: hb } = await fetchJson(`${BASE}/api/health`).catch(() => ({ body: null }));
     const lastSnap = hb?.collector?.lastSnapshot ?? null;
@@ -1032,11 +1033,12 @@ async function checkPipeline() {
         chronic.map(([name, n]) => ({ step: name, failedRuns: n, inspected })));
     } else pass("pipeline.chronic-step", "PIPELINE", `${inspected} runs inspected, no chronic step failures`);
 
-    const cv = cancelledVerdict(list);
+    // 24 runs = ~2 days at the 2 h clock (was 8 at the ~5.8 h throttled cron)
+    const cv = cancelledVerdict(list, 24);
     if (cv.severity) {
       fail("pipeline.cancelled", "PIPELINE", cv.severity,
         `${cancelled} of the last ${list.length} collector runs were CANCELLED` +
-          (cv.severity === "warn" ? " (none in the last 8 runs: the fix seems to hold)" : ""),
+          (cv.severity === "warn" ? " (none in the last 24 runs: the fix seems to hold)" : ""),
         "A cancelled run usually means the job hit its timeout, which kills the remaining steps silently - including 'Trigger deploy'. That is exactly how the site froze on 2026-07-19. Find the step that overran and give it its own timeout-minutes rather than raising the job's; if none overran and the steps' normal durations simply add up past the job cap (the first run of each UTC day carries the daily sweeps), raise the job cap above that sum.",
         { cancelled, of: list.length, listToken: picked.token, newest: picked.newestIso });
     }
@@ -1044,10 +1046,10 @@ async function checkPipeline() {
     // The declared cron is every 2 h; the real cadence is what GitHub grants a
     // public repo (median ~5.8 h, max 7.7 h on 16-sep). Everything the collector
     // writes is that far behind, so the cadence itself is worth watching.
-    const lag = cronLag(list.filter((r) => r.event === "schedule").map((r) => r.run_started_at ?? r.created_at));
+    const lag = cronLag(cadenceStarts(list));
     if (lag?.severity) {
       fail("pipeline.cron-lag", "PIPELINE", lag.severity,
-        `the scheduled collector runs every ${lag.medianH} h (median); recent worst gap ${lag.recentMaxH} h, ${lag.sinceLastH} h since the last scheduled run`,
+        `the collector runs every ${lag.medianH} h (median); recent worst gap ${lag.recentMaxH} h, ${lag.sinceLastH} h since the last run`,
         "GitHub throttles cron on public repos without marking anything as failed. Everything the collector writes is this far behind. If it persists, move the heavy daily work off the critical path or add a second trigger (workflow_dispatch from a scheduler you control).",
         { ...lag, listToken: picked.token, perToken: picked.perToken });
     } else if (lag) pass("pipeline.cron-lag", "PIPELINE", `median ${lag.medianH} h, recent worst ${lag.recentMaxH} h over ${lag.runs} runs`);

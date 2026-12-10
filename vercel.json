@@ -11,6 +11,14 @@
     {
       "path": "/api/cron/alerts",
       "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/cron/dispatch/collect",
+      "schedule": "50 */2 * * *"
+    },
+    {
+      "path": "/api/cron/dispatch/health",
+      "schedule": "20 1-23/2 * * *"
     }
   ]
 }

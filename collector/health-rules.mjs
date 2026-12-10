@@ -83,6 +83,15 @@ export function presenceEval(prevState, nowMap, nowIso = new Date().toISOString(
   return { state, findings };
 }
 
+// Runs that carry the collector's clock: GitHub's own cron AND the external
+// Vercel cron (/api/cron/dispatch), which fires workflow_dispatch because GitHub
+// throttles cron on public repos (Dec 2026: 1-2 scheduled runs a day). Counting
+// only "schedule" kept health red while the data was in fact fresh.
+const CLOCK_EVENTS = new Set(["schedule", "workflow_dispatch"]);
+export function cadenceStarts(runs) {
+  return runs.filter((r) => CLOCK_EVENTS.has(r.event)).map((r) => r.run_started_at ?? r.created_at);
+}
+
 // The real cadence of the scheduled collector. Declared every 2 h; measured
 // median ~5.8 h, max 7.7 h (16-sep). Thresholds sit above that normal so the
 // check speaks only when the cadence actually degrades.

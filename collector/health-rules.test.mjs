@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COLLECTOR_STALE_H as APP_STALE_H } from "../src/lib/staleness.ts";
-import { ARTIFACTS, declarationFor, COLLECTOR_STALE_H, npmLagExplains, cancelledVerdict, cronLag, etaIncoherences, maxAgeFromEnv, newestRunMs, pickFreshestRuns, pipelineRunsGate, RUNS_LIST_TOL_H, runsListStale, openPartials, presenceEval, presenceLost, presenceMap, prflowFreshness, npmUsageFreshness, contributorsDrift, contributorCurve, buildersWallFreshness, buildersLangMismatch, velocityRankFreshness, velocityRankReconstructed, ladderBandsPresence, gapsAfter, ciBandViolations, curveEndsOnTotal, staleArtifacts, watchdogStale, v7StampLags, v7WindowFreshness } from "./health-rules.mjs";
+import { ARTIFACTS, declarationFor, COLLECTOR_STALE_H, npmLagExplains, cancelledVerdict, cadenceStarts, cronLag, etaIncoherences, maxAgeFromEnv, newestRunMs, pickFreshestRuns, pipelineRunsGate, RUNS_LIST_TOL_H, runsListStale, openPartials, presenceEval, presenceLost, presenceMap, prflowFreshness, npmUsageFreshness, contributorsDrift, contributorCurve, buildersWallFreshness, buildersLangMismatch, velocityRankFreshness, velocityRankReconstructed, ladderBandsPresence, gapsAfter, ciBandViolations, curveEndsOnTotal, staleArtifacts, watchdogStale, v7StampLags, v7WindowFreshness } from "./health-rules.mjs";
 
 describe("prflowFreshness", () => {
   // 26-sep: the first run after 00:00Z was cancelled and 25-sep never closed.
@@ -68,6 +68,37 @@ describe("presenceEval: remembers until the field is back", () => {
 
   it("never alarms on a field that was never seen", () => {
     expect(presenceEval(null, npm(false)).findings).toEqual([]);
+  });
+});
+
+describe("cadenceStarts", () => {
+  // 10-dic incident: GitHub granted 1-2 scheduled collect runs a day; the fix is
+  // an external Vercel cron firing workflow_dispatch every 2 h. Health must read
+  // those runs as the clock, or it stays red while the data is fresh.
+  const H = 3_600_000;
+  const now = Date.parse("2026-12-11T12:00:00Z");
+  const iso = (hAgo) => new Date(now - hAgo * H).toISOString();
+  const runs = [
+    ...[36, 26, 16, 6].map((h) => ({ event: "schedule", created_at: iso(h) })),
+    ...[34, 32, 30, 28, 24, 22, 20, 18, 14, 12, 10, 8, 4, 2].map((h) => ({ event: "workflow_dispatch", created_at: iso(h) })),
+    { event: "push", created_at: iso(1) },
+  ];
+
+  it("counts dispatched runs, so the external clock keeps health green", () => {
+    expect(cronLag(cadenceStarts(runs), now).severity).toBeNull();
+  });
+
+  it("ignores push runs (a deploy is not the clock)", () => {
+    expect(cadenceStarts(runs)).toHaveLength(18);
+  });
+
+  it("still goes critical if both clocks die", () => {
+    const dead = runs.map((r) => ({ ...r, created_at: new Date(Date.parse(r.created_at) - 20 * H).toISOString() }));
+    expect(cronLag(cadenceStarts(dead), now).severity).toBe("critical");
+  });
+
+  it("prefers run_started_at over created_at", () => {
+    expect(cadenceStarts([{ event: "schedule", created_at: "a", run_started_at: "b" }])).toEqual(["b"]);
   });
 });
 
